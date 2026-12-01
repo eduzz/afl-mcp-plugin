@@ -1413,7 +1413,7 @@ lacks it — surface verbatim):
   which is how you find the id of a squad you just created. **`mcp__afl__create_squad`**
   (scope `squads:write`) creates a squad (DAG of steps): pass `name`, `steps[]` and
   `edges[]` — build steps from `list_agents` (agent-type step `config: { agentId }`).
-  A step's `type` is one of **seven** (the sixth, `recipe`, is a deterministic read-only step with no
+  A step's `type` is one of **eight** (the sixth, `recipe`, is a deterministic read-only step with no
   LLM, behind `SQUAD_RECIPE_STEPS`; its contract is in the **`afl-recipe`** skill; the seventh, **`check`**,
   is a deterministic CHECK of an earlier step's output, no LLM, behind `SQUAD_OUTPUT_CHECK_STEPS`:
   `{ subject: { step, format: "json"|"text" }, sources?: [{ name, step, format }], rules: [...], maxLoops? }`
@@ -1423,7 +1423,17 @@ lacks it — surface verbatim):
   count) and `refs_exist`; `subject`/`sources` must be EARLIER steps. Approved → the run goes on and the
   next steps get the checked output too; rejected → with an `onOutcome: "rejected"` edge back to the
   author and `maxLoops` 1..5 the author redoes it with the reasons in its prompt, otherwise the step
-  fails; the reasons are in `output.outputCheck` of `get_squad_run`), and each one needs a **different `config`** —
+  fails; the reasons are in `output.outputCheck` of `get_squad_run`; the eighth, **`document`**, DRAWS a
+  file by CODE, no LLM, behind `SQUAD_DOCUMENT_STEPS`: `{ agentId, template: "asset://<slug>/<file>.html",
+  sources: [{ name, step, kind: "json"|"text"|"recipe_data" }], render: { tool: "renderizar_pdf",
+  fileName, options?, waitForSelector?, timeoutSeconds? }, output?: { template?, resumoApp? } }` — the
+  template is an attachment of a skill enabled on `agentId`, carries ONE `<!--AFL:DADOS-->` marker
+  (replaced by `<script type="application/json" id="afl-dados">`), loads its own JS by
+  `<script src="asset://…js">` and sets `data-afl-documento="pronto"` on `<body>` when done; slots
+  `{{data.<source>.<path>}}` and `{{lista(…)}}` fill the file name and the output text;
+  `recipe_data` reads a recipe's `output.data` (structured rows); a missing source, invalid JSON or a
+  template that never signals ready FAILS the step — no half document. Use it for any FIXED-layout
+  document whose text an earlier step already wrote), and each one needs a **different `config`** —
   an incomplete `config` fails the whole DAG, so get it right up front:
   `agent` → `{ agentId, instructions?, readOnly?, failureMarker?, pageConformance? }` ·
   `automation` → `{ automationId }` ·
@@ -1957,11 +1967,20 @@ lacks it — surface verbatim):
     which is a partial patch: without it you do not know what you are preserving.
   - **`mcp__afl__create_automation`** (`automations:write`) — creates it and returns the
     `id` (the same one a squad's `automation` step takes in `config.automationId`).
-    Required: **`name`, `frequency` and `data_source_id`**; everything else is optional.
+    Required: **`name` and `frequency`**; everything else is optional. **`data_source_id` is
+    optional too (AV-3168):** omitted (with no `data_source_ids`), the automation has **no data
+    source** — on every run the agent gets the information with its own tools (web search). That
+    is the path for anything researched on the internet (prices, news, quotes): do **not** create
+    a `web_scraping` source, or anchor it on an unrelated source, just to satisfy the call. The
+    response carries a `warnings` line saying so — relay it.
     **`is_active` comes from the payload**; omitted, it is born **active**. Scope comes
     from the **token**: with no organization it is born **personal**, with one it is born
     **in that organization** — which requires being an admin of it, revalidated by the
-    workflow, not by the hub.
+    workflow, not by the hub. **An automation is never born without delivery:** omitted
+    or empty `conditions` become the default `always_run`, and omitted or empty `actions`
+    become the default `send_inbox_notification` (the result lands in the AFL inbox); both
+    defaults come back in `warnings` — tell the user. Want e-mail/WhatsApp/webhook instead?
+    Send the `actions`.
   - **`mcp__afl__update_automation`** `{ automation_id, … }` (`automations:write`) —
     **partial patch**: an omitted field is **preserved**, what you send replaces. State
     is not a separate thing here — turning an automation on or off *is* this tool's
@@ -2000,8 +2019,9 @@ lacks it — surface verbatim):
   is a 400, never a silent flattening. With partial firing, the LLM analysis also runs when the
   whole rule fails but some action's own target holds (that action delivers the analysis); a true
   rule with no eligible action is `skipped`, with no analysis. The
-  execution history lists the actions the rule skipped with `skipped: true` and the reason. Three are
-  **required on create only** (`name`, `frequency`, `data_source_id`) and `is_active`
+  execution history lists the actions the rule skipped with `skipped: true` and the reason. Two are
+  **required on create only** (`name`, `frequency`), `data_source_id` **changes meaning** (omitted
+  on create = no data source, the agent searches the web; omitted on update = preserved) and `is_active`
   **changes meaning** between the two (on create the default follows the key — see below;
   "leave it alone" when omitted on update) — which is why the two schemas are not one object.
   **Active = scheduled, and activating is an EXECUTION permission.** Every automation has a
@@ -2086,7 +2106,9 @@ lacks it — surface verbatim):
   source's Outlook folder is gone — edit the source), `ai_model_credential_refused` (the
   AI provider rejected the agent's model credential — check the agent's model or the
   provider key), `sources_partially_read` (status `partial`: the sources in
-  `errorParams.dataSourceIds` were not read and the analysis ran with the others).
+  `errorParams.dataSourceIds` were not read and the analysis ran with the others),
+  `ai_model_unavailable` (the AI service was down or refusing calls — a passing outage,
+  not a broken automation: run it again later).
 
   **`list_automation_runs` is the cross-automation history, with filters** (`status`,
   `from`/`to` ISO 8601 — `to` exclusive —, `origin` = `scheduled`|`manual`|`squad`,
@@ -2725,7 +2747,9 @@ CRUD of the user's own agents and skills — separate from `chat_with_agent` (wh
   **`mcp__afl__upload_skill_asset`** `{ skill_id, file_name, content_base64 | url,
   description?, visibility?, replace? }` (`skills:write`): exactly ONE of
   `content_base64` / `url` (https only, redirects refused); 5 MB per file, 50 per
-  skill, types svg/png/jpg/jpeg/webp/gif/pdf/txt/md/csv/json/css/woff2/docx/xlsx/pptx;
+  skill, types svg/png/jpg/jpeg/webp/gif/pdf/txt/md/csv/json/css/woff2/docx/xlsx/pptx/html/js
+  (`.html`/`.js` — the template of a `document` squad step and its JS — are PRIVATE ONLY:
+  `visibility: "public"` is refused with `SKILL_ASSET_PUBLIC_NOT_ALLOWED`, on upload and on update);
   the name is normalized (lowercase, no accents); SVG is sanitized (scripts, `on*`,
   external references removed — `sanitizedRemovals` says how much); a `.css` that
   loads anything external (`@import`, `url()` other than `asset://`/`data:`/`#id`) or

@@ -50,7 +50,7 @@ judges and writes.
 | `set[]` | After all calls: `{ name, from, type, when? }`. |
 | `stop[]` | After all calls: `{ when, failure, resumo? }`. Ends the step as a declared failure. |
 | `checks[]` | After `stop`: `{ left, op, right, tolerance?, message }` over numbers. |
-| `output` | `{ template?, tables?: [{ call, title?, columns? }], resumoApp? }`. At least a template or a table. |
+| `output` | `{ template?, tables?: [{ call, title?, columns? }], resumoApp?, data? }`. At least a template or a table. `data` is optional, see [Structured rows](#structured-rows-outputdata). |
 
 Allowed tools (closed list, each with a closed parameter list):
 
@@ -130,6 +130,23 @@ condition about a skipped call is false, so use `calls.k.skipped` to branch.
 
 A `stop` handles the expected zero-row case. If rows may legitimately be empty and no `stop` covers
 it, set `allowEmpty: true`. Otherwise zero rows fail the step.
+
+### Structured rows (`output.data`)
+
+`output.data: ["<callKey>", …]` publishes the raw rows of those calls in the step output as
+`output.data.<callKey>` (an array of row objects, values as the tool returned them). It is what a
+`document` step reads (source `recipe_data`) to draw a PDF without re-parsing the markdown tables.
+It does not replace `template`/`tables`: the text `content` still goes to the next steps.
+
+- Each key must be a declared call, no repeats, at most 40 keys.
+- A call skipped by `when` is **absent** from `output.data` (never `[]`); a call that ran with
+  `allowEmpty` and zero rows is `[]`.
+- The serialized `output.data` is capped at 1,500,000 bytes. Above it the step fails; rows are never cut.
+
+```json
+"output": { "template": "Série de {{vars.PRODUTOR}}", "data": ["serie", "top_produtos"] }
+```
+→ `output.data = { "serie": [{ "mes": "2026-09", "total": 10.5 }, …], "top_produtos": [ … ] }`
 
 ## Examples
 
@@ -242,5 +259,7 @@ zero, and a declared failure comes back as `FALHA:` with the `RESUMO_APP` line.
 | `tool_not_in_agent` / `source_not_in_agent` at run time | Connect the source to the carrier agent. |
 | `trouxe resultado TRUNCADO` | Aggregate in the query or raise `maxRows`. A recipe does not conclude on partial data. |
 | `TRUNCADO` on `jira_buscar_issues` | Listing pages at 50 and a recipe has no loop: narrow the JQL, or use `aggregate` for counts. |
+| `output.data[i]: chamada desconhecida` / `repetida` | List each declared call `key` once in `output.data`. |
+| `output.data … acima do teto` | The rows passed 1,500,000 bytes: select fewer columns, aggregate, or narrow the period. |
 | `não previu esse caso` | Add a `stop` that names the case or `allowEmpty: true`. |
 | `sem_humano` or login refusals | The source uses each person's login and this run has no person (scheduled or agent-triggered). Trigger it manually or use a service-account source. |
