@@ -2102,13 +2102,23 @@ lacks it — surface verbatim):
   `skipReason: "credential_unavailable"` means the connection's credential could not be
   obtained at that moment (auth service or provider down): nothing was read or charged,
   and the next run tries again. Report it as a passing outage, not a broken automation.
+  `skipReason: "ai_provider_unavailable"` means the AI provider was unavailable to the
+  platform while evaluating a condition or running the analysis (down, slow, throttling, or
+  the platform's account blocked, out of balance or quota): the analysis did not run, no
+  action was taken, and the next run tries again. It does not count against the
+  automation's health, and after 24h of this the owner gets an inbox notice (and another
+  when it runs again). Report it as a platform outage — there is nothing for the owner to fix.
+  A refusal by the platform's own spend gate (plan/org/cost-center quota, the automation's
+  spending cap) is never this: the cap shows as `skipped` with the cap message.
   On a failed or partial run, `errorCode` names the cause: `outlook_folder_missing` (the
   source's Outlook folder is gone — edit the source), `ai_model_credential_refused` (the
   AI provider rejected the agent's model credential — check the agent's model or the
   provider key), `sources_partially_read` (status `partial`: the sources in
   `errorParams.dataSourceIds` were not read and the analysis ran with the others),
   `ai_model_unavailable` (the AI service was down or refusing calls — a passing outage,
-  not a broken automation: run it again later).
+  not a broken automation: run it again later), `ai_model_timeout` (the AI provider did not
+  answer in time and no other automation saw an outage — it may be too much data in this
+  automation: reduce the volume, or run it again later).
 
   **`list_automation_runs` is the cross-automation history, with filters** (`status`,
   `from`/`to` ISO 8601 — `to` exclusive —, `origin` = `scheduled`|`manual`|`squad`,
