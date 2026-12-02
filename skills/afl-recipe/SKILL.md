@@ -2,7 +2,7 @@
 name: afl-recipe
 description: >-
   Build a deterministic squad step (`type: 'recipe'`) through the AFL hub: fixed reads from
-  Databricks, Jira and Notion with no LLM in the middle. Use when a squad step only repeats the
+  Databricks, Jira, Notion and read-only tools of an MCP server source with no LLM in the middle. Use when a squad step only repeats the
   same tool calls and checks totals, when the user wants to cut the cost of a squad backed by SQL,
   Jira or Notion, or asks to "cristalizar", "tirar o LLM de", "transformar em receita" or "passo
   determinístico". Covers when a recipe fits, the contract with real examples, safe interpolation
@@ -62,6 +62,17 @@ Allowed tools (closed list, each with a closed parameter list):
 | `jira_ler_comentarios` | `issue_key`, `max_rows`, `offset` |
 | `notion_database_query` | `fonte`, `database_id`, `database_name`, `filter`, `sorts`, `max_results` |
 | `notion_pages_read` | `fonte`, `page_id`, `page_name` |
+| `datasource_mcp` | `name` or `id` (an `mcp_server` source of the carrier agent), `query` (the EXACT tool name), `args` (object) |
+
+`datasource_mcp` runs in **strict mode**: `query` is the literal tool name (no slot, no `list`,
+no `schema:`), `kind` is not accepted, and a slot in `args` must be the WHOLE value of a field
+(`"{{input.month}}"`, typed), never inside a text; keys starting with `_` are refused. At run time
+the tool must be enabled in the source and the server must declare
+`annotations.readOnlyHint: true` for it (the name heuristic is not enough) — otherwise the call is
+refused. It runs ONCE with the given args (no injected `limit`, no auto-pagination, no trimming),
+and the tool's JSON text becomes the rows: a list of objects is the rows, an object is one row;
+non-JSON, scalars or a tool error fail the step (never "zero rows"). Use `output.data` to hand the
+rows to a `document` step.
 
 Limits: 40 calls, 5 in a parallel group, `maxRows` up to 5000 (default 1000), per-call
 `timeoutSeconds` up to 600 (default 120), step `timeoutSeconds` up to 1800, `content` up to
