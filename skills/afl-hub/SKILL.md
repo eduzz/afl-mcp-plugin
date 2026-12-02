@@ -1127,8 +1127,8 @@ lacks it — surface verbatim):
 - **Put a document INTO the knowledge base** → `mcp__afl__create_knowledge_document`
   (`tools:write`) `{ agent_id, title, content | file_key | file_url | youtube_url, filename?,
   source_url?, is_critical? }` — the symmetric write to `search_knowledge_base`, and the
-  one to reach for when migrating content into AFL. `agent_id` and `title` are required and
-  exactly one body (`content` / `file_key` / `file_url` / `youtube_url`) must be present — a
+  one to reach for when migrating content into AFL. `agent_id` is required (`title` too, except
+  with `file_key`, where it defaults to the file's original name) and exactly one body (`content` / `file_key` / `file_url` / `youtube_url`) must be present — a
   call with no body is refused before it goes anywhere. **`youtube_url`** (youtube.com /
   youtu.be only — any other host is refused; **personal agents only** — on an organization
   agent it is refused with `YOUTUBE_SO_EM_AGENTE_PESSOAL`, as is a YouTube page passed in
@@ -2754,9 +2754,11 @@ CRUD of the user's own agents and skills — separate from `chat_with_agent` (wh
   templates)** — `mcp__afl__list_skill_assets` `{ skill_id }` (`skills:read`, metadata
   only: `name`, `ref` = `asset://<slug>/<name>`, type, size, `visibility`, and
   `publicUrl` when public); `get_skill` also returns them under `assets`.
-  **`mcp__afl__upload_skill_asset`** `{ skill_id, file_name, content_base64 | url,
+  **`mcp__afl__upload_skill_asset`** `{ skill_id, file_name, file_key | url | content_base64,
   description?, visibility?, replace? }` (`skills:write`): exactly ONE of
-  `content_base64` / `url` (https only, redirects refused); 5 MB per file, 50 per
+  `file_key` (a file on your disk: see "Sending a local file" — the upload is deleted once
+  copied) / `url` (https only, redirects refused) / `content_base64` (small content generated on
+  the spot only); 5 MB per file, 50 per
   skill, types svg/png/jpg/jpeg/webp/gif/pdf/txt/md/csv/json/css/woff2/docx/xlsx/pptx/html/js
   (`.html`/`.js` — the template of a `document` squad step and its JS — are PRIVATE ONLY:
   `visibility: "public"` is refused with `SKILL_ASSET_PUBLIC_NOT_ALLOWED`, on upload and on update);
@@ -3683,6 +3685,36 @@ Sampling is not supported.
 **Guidance:** read `afl://skills/platform` to learn what capabilities exist; read
 `afl://skills/agent/{id}` to see a given agent's enabled skills; then use the
 `use_skill` prompt to invoke one via `chat_with_agent`.
+
+## Sending a local file — `request_file_upload` (two steps, never base64 in the reply)
+
+A file on the user's disk reaches AFL in two steps, so its bytes never pass through the model
+(copying tens of KB of base64 through a reply is slow, expensive and corrupts the file):
+
+1. **`mcp__afl__request_file_upload`** `{ file_name, mime_type, size_bytes, destino? }`
+   (`tools:write`) → `{ upload_url, file_key, expires_at, method: "PUT", headers, curl }`.
+   `destino`: `skill_asset` (5 MB, the skill-asset types), `knowledge_document` (25 MB, the
+   formats the knowledge base extracts) or `attachment` (default; 25 MB, pdf/docx/xlsx/pptx/
+   txt/md/csv/json/png/jpg/webp/gif). Type, MIME and size are checked BEFORE the link is
+   issued; the link lasts 10 minutes and is signed for that exact Content-Type and
+   Content-Length. Organization keys without a person and the architect session are refused.
+2. **Upload with the shell**, exactly as returned:
+   `curl --fail -sS -T ./arquivo.pdf -H "Content-Type: application/pdf" "<upload_url>"` (the
+   `curl` field of the response has it ready; `size_bytes` from `stat -f%z` on macOS, `stat -c%s` on Linux)
+   (HTTP 200 = stored; 403 = expired link or a header/size different from the request).
+3. **Pass `file_key`** to the consumer. Only the caller's own `file_key` is accepted —
+   someone else's is refused before anything is read. Consumers:
+   `upload_skill_asset`, `create_knowledge_document`, `jira_anexar_arquivo`,
+   `google_drive_create` / `google_drive_update`, `google_gmail_send` (attachments),
+   `microsoft_onedrive_write`, `microsoft_sharepoint_upload` / `_write`,
+   `microsoft_mail_send` / `_reply` / `_manage` (attachments),
+   `notion_pages_create` / `notion_pages_update` (`attachments`, via Notion's File Upload
+   API, 20 MB per file). Writes that speak for the person still go through the
+   confirmation card as usual.
+
+Unused uploads expire on their own (2 days). Files the user sent in the AFL chat and exports
+(`jira_exportar_anexo`, `google_drive_read action=export`…) are already `file_key`s — no
+upload needed.
 
 ## Bulk/tabular extractions — never let the agent enumerate
 
