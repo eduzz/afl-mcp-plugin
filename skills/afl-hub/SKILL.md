@@ -3192,7 +3192,10 @@ returns it, and the `integrationUuid` it gives you is *literally* the value
     source — connect it to an agent and it gains SQL reading (`datasource_databricks`, one
     single `SELECT` per query). Its scope is **mandatory** and lives in `config`:
     `{ databricksCatalogs, databricksSchemas, databricksTables (qualified
-    catalog.schema.table), databricksWarehouseId? }`. A source created with **no** scope is
+    catalog.schema.table), databricksWarehouseId? }`. A short table name (`table` or
+    `schema.table`) only resolves inside the catalogs/schemas that same source declares —
+    without them, reading it is refused with `tabela_sem_qualificacao`; write the full
+    `catalog.schema.table`. A source created with **no** scope is
     accepted and then **refuses to read at runtime** — declaring nothing would hand the
     agent the whole workspace under the service principal's credential. Writing has no path
     at all: `INSERT`/`UPDATE`/DDL are refused even with `allow_agent_write: true`.
