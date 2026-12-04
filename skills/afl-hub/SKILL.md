@@ -2967,6 +2967,48 @@ Only the agent's owner (same rule as the screen). Voice, file upload, mandatory 
 and session/message limits stay screen-only. Organization keys and the configuration
 architect are refused.
 
+### Estúdio Social (organization plugin) — spaces, accounts, rules, comments
+
+The Estúdio Social plugin of an organization publishes posts to Instagram/Facebook/Basecamp
+accounts under **spaces** (each owned by an organization group). All tools take
+`organization_id` (omitted = the token's org; an org-bound key never reaches another org).
+**Who may do what is decided by the workflow with the screen's own judge** — by the person's
+role in the space: `gestor` (everything, incl. people and signing), `editor` (posts and rules,
+not people), `aprovador` (approves), `atendente` (answers comments), `leitor` (reads). The org
+admin and the admin of the owner group are implicit `gestor`. A refusal comes back as
+`{ "error": { "code", "status" } }` (`blocked` on 403/404) — act on the **code**, e.g.
+`SOCIAL_ENGINE_NOT_READY` (501) from `test_social_rule` until the engine ships.
+
+- Read (`agents:read`): **`mcp__afl__list_social_spaces`** `{ candidate_groups? }` (plugin on,
+  pause, org limits, your spaces and roles; groups that can own a new space) ·
+  **`get_social_space`** `{ space_id, candidates? }` (space, your roles, counts, members,
+  accounts, squads, comment rules; `candidates` adds linkable accounts/squads) ·
+  **`list_social_rules`** `{ space_id, rule_id? }` · **`get_social_calendar`** `{ space_id,
+  from, to, status? }` · **`list_social_comments`** `{ space_id, status? }` ·
+  **`get_social_audit`** `{ space_id }`.
+- Configure (`agents:write`, needs a person — org keys without a person are refused):
+  `create_social_space` `{ name, owner_group_id, limits? }` · `update_social_space`
+  (name/limits/`paused`) · `set_social_space_members` (**replaces** the whole list:
+  `subject_type` user|group|organization + `role`) · `link_social_account` `{ operacao:
+  link|update }` (`data_source_uuid`; Basecamp needs `target {projectId, tool}`) ·
+  `link_social_squad` `{ operacao: link|unlink, squad_id, mode? }` · `create_social_rule` /
+  `update_social_rule` (`operacao` update|pause|resume; changing trigger/source/producer/
+  destinations/limits/approval drops the signature) · `update_social_comment_rules`
+  (replaces the per-kind modes; `risk` never answers without a person) ·
+  `update_social_limits` `{ operacao: set|pause|resume }` (org admin only).
+- Destructive — **`confirm: true` in the same call, only after the person said yes** (without
+  it nothing is sent): `delete_social_rule`, `unlink_social_account`, `delete_social_space`,
+  and `link_social_squad` with `operacao: unlink`.
+- Test: `test_social_rule` `{ space_id, rule_id }` — one run producing a **draft**, never
+  publishes.
+
+**Screen-only for now** (no hub tool): signing a rule (`approval_mode: auto` stays
+`awaiting_signature` until a `gestor` signs on the screen), approving, publishing/scheduling,
+and answering/hiding/assigning comments. Point the user to
+`/organizations/:orgId/plugins/estudio-social`. The configuration architect uses the
+configuration/test tools as an **on-demand package** (`estudio_social`): loaded only when the
+request needs it and the plugin is on (see `afl-architect`).
+
 ### Manage data sources
 
 Data sources (Jira/Notion/Google/DB/API…) are a **separate** subsystem from skills —
@@ -4282,7 +4324,7 @@ answers "não encontrado" — the same answer as an id that never existed.
 - **Org-bound token:** `get_report`, `favorite_report` and `delete_report` only reach
   reports saved in **that** organization — a personal report id answers "não encontrado".
 - **Architect:** `list_reports`/`get_report` are reads it may use (to check what an
-  automation or squad it built delivered); `favorite_report` and `delete_report` are out of
+  automation or squad it built delivered — on-demand package `diversos_raros`); `favorite_report` and `delete_report` are out of
   its perimeter.
 
 ## Known limitations (current)

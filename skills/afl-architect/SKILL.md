@@ -98,6 +98,21 @@ memory and do not copy it here.
 - **Undoing** is on the run's page (`url`), as a new plan to approve.
 - **Inactivity:** a client-engine run with no activity for 24 h ends as failed; the person can
   continue it from the screen.
+- **On-demand packages.** Rarely used tool families are NOT in `toolsDaFase`: today
+  `estudio_social` (the 19 `*_social_*` tools, Estúdio Social plugin), `apps_web` (AFL Apps:
+  `criar_app_web`, `editar_app_web`, `get_app_web`, `listar_apps`, `delete_app_web`),
+  `execucoes_de_squad` (squad runs/rounds and the source-list preview), `conexoes_mcp_e_credenciais`
+  (MCP connections and the one-time credential link — a secret never goes through the chat),
+  `fontes_databricks`, `topologia_da_organizacao` and `diversos_raros` (reports, WhatsApp status,
+  skill assets). Only `estudio_social` needs a plugin. A fixed tool's description that cites a
+  package tool says so: "(Arquiteto: pacote `x`)";
+  `architect_context.pacotesSobDemanda` lists each package (`disponivel`, `tools`). There is no
+  load call on this engine: when the request needs one and it is `disponivel` (its plugin is on in
+  the org), describe its tools with `architect_describe_tools` — the answer also brings
+  `regrasDosPacotes` (the package's rules: read them) — and call them with `architect_call_tool`
+  like any other. Not `disponivel` → the plugin is off: only an org admin turns it on, on the
+  Plugins screen; make that a person's step. For Estúdio Social you never sign a rule, approve,
+  publish or answer comments — screen only.
 
 ## Server mode (headless worker)
 
@@ -128,4 +143,7 @@ engine. In this mode:
 | `ARCHITECT_ORG_MEMBERSHIP_INACTIVE` | The person is not an active member of that org. Stop. |
 | `ARCHITECT_ROLE_UNAVAILABLE` | The person's role in the org could not be checked right now (503). Retry later; do not work around it. |
 | `ARCHITECT_CLIENT_ENGINE_UNAVAILABLE` | The client engine is not available on this server (503). Tell the person. |
+| `ARCHITECT_PACKAGE_PLUGIN_DISABLED` | The tool belongs to an on-demand package whose plugin is off in this org (or the run is personal). Person's step: an org admin turns the plugin on. |
+| `ARCHITECT_PACKAGE_STATE_UNAVAILABLE` | The plugin state could not be read now. Retry later; never work around it. |
+| `ARCHITECT_PACKAGE_NOT_LOADED` | (Platform engine) the package was not loaded; on the client engine it means the package is not `disponivel`. |
 | `ARCHITECT_CLIENT_TOOL_INSIDE_RUN` | These tools are for an external client, not for calls made inside a run. |
