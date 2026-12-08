@@ -61,6 +61,22 @@ memory and do not copy it here.
    - **`destrutivo: true` on every step that removes, disconnects or replaces** — never hide it.
    - A validation refusal (dependency order, source scope, role in the org…) means **fix the plan
      and propose again**. Do not route around it with direct tool calls.
+   - **Destination first.** The destination is the one the REQUEST names, not the screen the run
+     came from. `architect_context.destinosPossiveis` lists where the run can go (personal account +
+     orgs where the person is an ACTIVE member, already filtered by your MCP login). If the request
+     is for an organization ("in org X", its groups, its members) and the run is personal (or "for
+     me" with the run in an org), call `architect_set_destination { run_id, escopo,
+     organization_id?, motivo }` with an entry FROM THAT LIST, BEFORE any question or plan — never
+     ask about resources of a destination the run is not in. Ambiguous (no destination said, or the
+     name does not match exactly one entry) → `architect_ask` "personal account or organization?"
+     with the listed options, then set it; never guess by name. Two destinations → one per run.
+   - **Your MCP login decides what is reachable.** Logged in WITHOUT choosing an organization: any
+     listed destination. Logged in choosing organization A (or using an org API key): A is the ONLY
+     destination — personal or another org is refused with `ARCHITECT_DESTINATION_LOCKED_BY_LOGIN`;
+     tell the person to reconnect the MCP without choosing an organization (or choosing the other
+     one). A run changes destination at most 3 times (`ARCHITECT_DESTINATION_CHANGE_LIMIT`).
+   - **Nothing to do?** `architect_conclude { run_id, resumo }` with the reason, right in discovery —
+     the run ends "closed with no changes". Never propose a plan that changes nothing.
 6. **Approval is the person's.** Show the plan (objective, each step, which are destructive,
    what runs without you) and call `approve_architect_plan { run_id, versao, destrutivos_aprovados? }`
    **only after an explicit "yes"**. Ask about each destructive step on its own. Never approve on

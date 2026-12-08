@@ -2189,8 +2189,10 @@ above.
     cancel or redo the app; the final summary carries the review per action;
   - `decisao_do_usuario` (`aguardando_orcamento`) — cap reached: raise it in the UI
     (`url`) or cancel;
-  - `nenhuma` — terminal (`concluido`, `concluido_com_pendencias`, `cancelado`, `falhou`,
-    `expirado`). Report the plan steps' final states, not the architect's summary alone.
+  - `nenhuma` — terminal (`concluido`, `concluido_com_pendencias`, `encerrado_sem_mudancas`,
+    `cancelado`, `falhou`, `expirado`). Report the plan steps' final states, not the architect's
+    summary alone. `encerrado_sem_mudancas` means NOTHING was created or changed — say so and give
+    the reason from the summary; never report it as success.
 - **`mcp__afl__answer_architect_questions`** `{ run_id, respostas: [{ pergunta_id, resposta }] }`
   (`agents:write`). `resposta` carries `tipo` and the shape of the question:
   `{tipo:'escolha_unica', valor}` · `{tipo:'escolha_multipla', valores}` ·
@@ -2231,7 +2233,17 @@ acaoTipo, toolName, alvo, args | semArgs, destrutivo, verificacao? }`; earlier r
 `architect_call_tool { tool_name, args }` (the ONLY way to write inside the run — matches the
 pending step and enters the undo; calling `create_agent` etc. directly bypasses both) ·
 `architect_mark_step { passo, estado: executado|pulado|falhou, resultado_ref?, erro? }` ·
-`architect_conclude { resumo }`. After approval the platform runs the steps with `args` on its
+`architect_set_destination { escopo, organization_id?, motivo }` (discovery only, before any plan: puts
+the run in the DESTINATION THE REQUEST NAMES — pick it from `architect_context.destinosPossiveis`
+(personal + orgs where the person is an ACTIVE member); ambiguous request → ask "personal account or
+organization?" first, never guess by name. **Destination × MCP login:** a login WITHOUT an
+organization can move the run to the personal account or to any org in that list; a login that
+CHOSE organization A at consent (or an org API key) only accepts A — personal or another org is
+refused with `ARCHITECT_DESTINATION_LOCKED_BY_LOGIN`: tell the person to reconnect the MCP without
+choosing an organization (or choosing the other one). At most 3 destination changes per run
+(`ARCHITECT_DESTINATION_CHANGE_LIMIT`)) ·
+`architect_conclude { resumo }` (in discovery, with nothing to do, it ends **with no changes**, never
+"concluded"). After approval the platform runs the steps with `args` on its
 own; while `vez: "plataforma"` do not write (`ARCHITECT_NOT_CLIENT_TURN` = wait and re-read). Other
 refusals: `ARCHITECT_RUN_NOT_CLIENT_ENGINE`, `ARCHITECT_RUN_TERMINAL`, `ARCHITECT_RUN_NOT_FOUND`,
 `ARCHITECT_ORG_MEMBERSHIP_INACTIVE`, `ARCHITECT_ROLE_UNAVAILABLE`. Approval is still the
