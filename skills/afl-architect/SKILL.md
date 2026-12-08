@@ -109,6 +109,10 @@ memory and do not copy it here.
 - **Never call `create_agent`, `update_squad`, `create_data_source`, … directly during a run.** A
   direct call is outside the plan, outside the guards and outside the undo. Inside the run, writes
   are `architect_call_tool` only.
+- **A squad from an approved plan is born ACTIVE.** Omit `is_active` in `create_squad` (inside the
+  run the platform activates it — the plan approval IS the review); never add a person's step to
+  "activate the squad". A draft only when the person ASKED for one: `is_active: false`, and the step's
+  title or detail says "em rascunho (desativada)" — the plan validation refuses a silent draft.
 - **Do not mark a person's step** (an OAuth consent, a connection only they can make). Tell them
   what to do and where; the step closes when they do it.
 - **Undoing** is on the run's page (`url`), as a new plan to approve.

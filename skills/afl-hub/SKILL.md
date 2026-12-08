@@ -1410,7 +1410,8 @@ lacks it — surface verbatim):
   plus estimated and real cost. A read failure is "unavailable", never an empty list.
   `mcp__afl__list_squads` (`squads:read`) lists
   the squads you can trigger **in the token's context** (see "Squad context" below) — pass `include_all: true` to also see **drafts**,
-  which is how you find the id of a squad you just created. **`mcp__afl__create_squad`**
+  which is how you find the id of a squad you just created (a direct `create_squad` is born a draft; inside the
+  configuration architect it is born ACTIVE — the approved plan is the review). **`mcp__afl__create_squad`**
   (scope `squads:write`) creates a squad (DAG of steps): pass `name`, `steps[]` and
   `edges[]` — build steps from `list_agents` (agent-type step `config: { agentId }`).
   A step's `type` is one of **eight** (the sixth, `recipe`, is a deterministic read-only step with no
