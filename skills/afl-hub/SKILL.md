@@ -706,6 +706,10 @@ _meta: { toolCalls: [{ tool: "google_gmail_send", status: "ok", durationMs: 934 
   response was lost — **the effect is unknown, not absent**: a write may have been
   applied. Never retry such a call blindly (same field appears per tool call in
   `chat_with_agent`'s record, and the visible block says "EFEITO DESCONHECIDO").
+- `effect: "none"` next to `status: "error"` means the tool refused the ARGUMENTS
+  before writing anything (today: a squad definition refused by `create_squad`/
+  `update_squad`, e.g. an invalid recipe — the error names the step and shows the shape).
+  Fix the args and call again.
 - **`llm` is absent** — the key does not exist. Not `null`, not zeroed: there was no
   model. A zeroed `llm` would assert a zero-cost model call, which is false.
 - Use it to audit writes uniformly: before this, the only proof an effect happened

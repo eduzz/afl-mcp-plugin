@@ -155,6 +155,11 @@ memory and do not copy it here.
   or writes. The final verification fails a squad whose agent has a skill it can never use (e.g. an
   agent whose only skill is `criar_documento` in a `readOnly` step); `create_squad`/`update_squad`/
   `update_squad_step` return it as a `Capacidade: …` warning — fix it before running.
+- **A recipe step's `config` has a fixed shape**: `calls` is a LIST (`{key, tool, params}`), the source
+  goes in `params.name`/`params.id` (there is no `dataSourceId`), slots are only `{{input.x}}`,
+  `{{vars.x}}` and `{{calls.<key>.rowCount|truncated|skipped|rows[0].<col>}}`, and `output` needs
+  `template` and/or `tables`. A refused squad definition says so with the full shape and is marked
+  `effect: "none"` in `_meta.toolCalls` — nothing was written; fix the args and call again.
 - **Do not mark a person's step** (an OAuth consent, a connection only they can make). Tell them
   what to do and where; the step closes when they do it.
 - **Undoing** is on the run's page (`url`), as a new plan to approve.
