@@ -151,6 +151,10 @@ memory and do not copy it here.
   it finishes: an agent step that only repeated fixed reads, only checked numbers or only drew the
   PDF goes to a new plan version (`motivoDaMudanca` citing the run). `architect_conclude` is refused
   while a run fired in this execution has not been read after it.
+- **`readOnly` is for steps that ANALYZE.** A read-only step gets no tool that creates a file, sends
+  or writes. The final verification fails a squad whose agent has a skill it can never use (e.g. an
+  agent whose only skill is `criar_documento` in a `readOnly` step); `create_squad`/`update_squad`/
+  `update_squad_step` return it as a `Capacidade: …` warning — fix it before running.
 - **Do not mark a person's step** (an OAuth consent, a connection only they can make). Tell them
   what to do and where; the step closes when they do it.
 - **Undoing** is on the run's page (`url`), as a new plan to approve.
