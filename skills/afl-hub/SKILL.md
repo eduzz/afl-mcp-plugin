@@ -304,7 +304,10 @@ no model in the middle); for a JUDGEMENT
     `microsoft_sharepoint_scan`, `microsoft_sharepoint_document`, `github_search`,
     `datasource_notion` (reads a configured Notion SOURCE — database/page — by `name`/`id`;
     read-only: it has no `op`, and writing to Notion goes through `notion_pages_*` /
-    `notion_database_*_entry`). `jira_ler_issue` and `jira_ler_comentarios` take the same `verbosity` as
+    `notion_database_*_entry`; to list only the database rows that meet a criterion pass
+    `filter` in Notion's format — e.g. `{"and": [{"property": "Nome", "title": {"starts_with": "X"}},
+    {"property": "Prazo", "date": {"before": "2026-11-01"}}]}` — Notion applies it and the
+    result says "Filtro aplicado PELO NOTION"; `query` does NOT narrow database rows). `jira_ler_issue` and `jira_ler_comentarios` take the same `verbosity` as
     `jira_search` (compact by default), and `jira_ler_issue` returns the issue's
     numeric `id` alongside `key`. `microsoft_sharepoint_scan` resolves `site_id`/
     `drive_id` from the agent's SharePoint source — **don't go digging for them**;
@@ -560,7 +563,20 @@ no model in the middle); for a JUDGEMENT
     channels service, not the `list_integrations` mirror, which lags): per number, `estado` =
     `conectado` | `conectando` | `pareando` | `desconectado` |
     `bloqueado_pela_politica_da_organizacao` | `sem_sessao` | `indisponivel`, plus phone, channel
-    (`evolution`/`cloud`) and `conectadoNoRegistro`. **`indisponivel` (could not read) and
+    (`evolution`/`cloud`) and `conectadoNoRegistro`. Since AV-3214 each number also carries
+    `trocaDeNumero` (`{ de, para, em }`, masked `…1234`: the connection was paired by ANOTHER
+    phone) and `naoAtendidasRecentes` (up to 5 conversations with no reply now, each with the
+    recorded `motivo`, e.g. `grupo_sem_resposta_automatica`; `null` = not read, never "none") and
+    `gruposComMensagemPropriaIgnorada` (groups where an OWNER's own message did NOT trigger the
+    agent because the source had `groupOwnMessagesTrigger` off — a dated fact in the past, cleared
+    when the owner's message triggers the agent again; not "no reply") and `silenciosDeGrupo`
+    (the other EXPECTED group silences — group reply off, not mentioned, `no_response` — one per
+    group, with `motivo` and the source `opcao` that explains it). `trocaDeNumero.opcaoDoDonoDesligada`
+    counts the sources where a phone change switched `groupOwnMessagesTrigger` off (tell the owner).
+    The lists cover the last 30 days, and an empty list does NOT prove there is no block: for the
+    owner's own message in a group, check the source's `groupOwnMessagesTrigger`. To
+    explain why an agent did not answer, use ONLY those recorded reasons — no reason recorded =
+    say so; never present a guess as the cause. **`indisponivel` (could not read) and
     `sem_sessao` (the service has no session loaded) are NOT a disconnection** — never tell the
     person to pair again because of them. Without `organization_id` (and with a personal
     token): the caller's PERSONAL numbers; with it (or an org-bound token): the org numbers the
@@ -858,7 +874,9 @@ lacks it — surface verbatim):
   - **Outlook availability** (since 2026-11, AV-2896). `microsoft_calendar_availability`
     (`tools:read`, same Outlook calendar source as `microsoft_calendar_read`) returns the
     free/busy of the connected account plus `attendees` (by **e-mail**, up to 20) in
-    `start_datetime`..`end_datetime` (ISO 8601, at most 31 days) and SUGGESTS the slots of
+    `start_datetime`..`end_datetime` (ISO 8601, at most 31 days; a time without offset,
+    `2026-12-08T09:00`, is the clock of `time_zone` — default the profile's — and an
+    invalid `time_zone` is refused, AV-3267) and SUGGESTS the slots of
     `duration_minutes` (default 30) when everyone is free, inside each person's working
     hours in their own time zone (`respect_working_hours: false` to ignore them), like the
     Outlook Scheduling Assistant. Someone whose calendar could not be read (outside the
@@ -2234,10 +2252,18 @@ acaoTipo, toolName, alvo, args | semArgs, destrutivo, verificacao? }`; earlier r
 `architect_call_tool { tool_name, args }` (the ONLY way to write inside the run — matches the
 pending step and enters the undo; calling `create_agent` etc. directly bypasses both) ·
 `architect_mark_step { passo, estado: executado|pulado|falhou, resultado_ref?, erro? }` ·
-`architect_set_destination { escopo, organization_id?, motivo }` (discovery only, before any plan: puts
+`architect_set_destination { escopo, organization_id?, motivo, origem, trecho? | pergunta_id? }` (discovery only, before any plan: puts
 the run in the DESTINATION THE REQUEST NAMES — pick it from `architect_context.destinosPossiveis`
-(personal + orgs where the person is an ACTIVE member); ambiguous request → ask "personal account or
-organization?" first, never guess by name. **Destination × MCP login:** a login WITHOUT an
+(personal + orgs where the person is an ACTIVE member). With TWO OR MORE destinations the platform
+refuses the plan and any other question until the destination is confirmed
+(`ARCHITECT_DESTINATION_NOT_CONFIRMED`): `origem: "pedido"` + `trecho` = the exact words of the request
+that say WHERE (the place marker with the org name — "na organização X", "na X", "para a X" — or
+"na minha conta"/"para mim"; the org mentioned as a SUBJECT, "notícias sobre a X", or its bare name,
+is refused with `ARCHITECT_DESTINATION_NOT_IN_REQUEST`) (also when the run is already there), or ask ONLY
+`destinosPossiveis.perguntaDeDestino` first and then `origem: "resposta"` + `pergunta_id`; never guess by
+name or screen. `destinosPossiveis.indisponivel: true` = the list could not be read: every destination
+call, question and plan is refused (`ARCHITECT_DESTINATION_UNAVAILABLE`) until it can — re-read
+`architect_context` shortly, and if it persists tell the person; never proceed in any destination. **Destination × MCP login:** a login WITHOUT an
 organization can move the run to the personal account or to any org in that list; a login that
 CHOSE organization A at consent (or an org API key) only accepts A — personal or another org is
 refused with `ARCHITECT_DESTINATION_LOCKED_BY_LOGIN`: tell the person to reconnect the MCP without
@@ -3065,6 +3091,11 @@ returns it, and the `integrationUuid` it gives you is *literally* the value
   (`connectionStatus: "error"`): customer data, not a bug — but whoever picks **by name**,
   and an LLM picks by name, is guessing. **Always pick by `integrationUuid`.** With no
   collision the field is absent and the response is unchanged.
+  **`name` is the name the person gave the connection** (MCP server, custom API) or the
+  account's own name (AV-3261: personal MCP connections used to all come back as
+  `"sistemas_mcp"`). A connection with **no stored name** comes back as type + the start of
+  its uuid (`"sistemas_mcp (1a2b3c4d)"`) with **`nameIsFallback: true`** — that is not a name
+  anyone gave it; don't present it as one.
 - **`mcp__afl__delete_integration`** `{ integration_uuid, organization_id? }`
   (`datasources:write`, AV-2954) — the screen's "Excluir" for an **organization**
   connection (uuid from `list_integrations` with `scope: "organization"`). It only
@@ -3250,9 +3281,18 @@ returns it, and the `integrationUuid` it gives you is *literally* the value
     catalog.schema.table), databricksWarehouseId? }`. A short table name (`table` or
     `schema.table`) only resolves inside the catalogs/schemas that same source declares —
     without them, reading it is refused with `tabela_sem_qualificacao`; write the full
-    `catalog.schema.table`. A source created with **no** scope is
-    accepted and then **refuses to read at runtime** — declaring nothing would hand the
-    agent the whole workspace under the service principal's credential. Writing has no path
+    `catalog.schema.table`. A source with **no** readable scope is **refused at creation**
+    (`DATABRICKS_RECORTE_FICARIA_VAZIO`) — declaring nothing would hand the agent the whole
+    workspace under the service principal's credential.
+    **Writing the scope (create or update):** one spelling per dimension — when you write the
+    long key (`databricksTables`…), the platform removes the old one (`tables`, `catalog`…)
+    from the source. To add a table from ANOTHER catalog/schema, also send
+    `databricksCatalogs`/`databricksSchemas` including it. Refusals are 422 with a `code`
+    (nothing written): `DATABRICKS_RECORTE_AMBIGUO` (two spellings that disagree in the same
+    request), `DATABRICKS_RECORTE_SERIA_AMPLIADO` (nulling or emptying a dimension that
+    restricted — send the new list instead), `DATABRICKS_RECORTE_FICARIA_VAZIO` (no readable
+    scope left), `DATABRICKS_RECORTE_TABELA_FORA_DO_FILTRO` (a table outside the declared
+    catalogs/schemas), `DATABRICKS_CONFIG_NAO_E_OBJETO` (legacy text config). Writing has no path
     at all: `INSERT`/`UPDATE`/DDL are refused even with `allow_agent_write: true`.
   - **`databricks_genie` is the data source that lets an agent ask Genie.** The space goes
     in `config`: `{ genieSpaceId, genieSpaceTitle? }`. Connected to the agent, the source
@@ -3336,7 +3376,11 @@ returns it, and the `integrationUuid` it gives you is *literally* the value
     `never_respond_affirmations`), `conversationClosingMessage` / `groupClosingMessage` (text up
     to 4096; `""` = send nothing), `groupResponseEnabled`, `groupContactInitiatedMode` /
     `groupAgentInitiatedMode` (`respond_all` | `respond_mention_only` | `no_response`),
-    `groupOnlyReplyToAgentInitiated`, `groupReplyWindowMinutes` (5–480). An unknown key or an
+    `groupOnlyReplyToAgentInitiated`, `groupReplyWindowMinutes` (5–480),
+    `groupOwnMessagesTrigger` (AV-3214: the number OWNER's own messages in the source's groups
+    trigger the agent — all groups of the source; the "tool group" of someone who paired their own
+    phone; switched off when another phone pairs the number; the agent never answers its own
+    replies; turning it on widens → `pending_confirmation`). An unknown key or an
     invalid value is **refused and nothing is written** (`configUuid` — the number — does not
     change here; `autopilotEnabled`/`autopilotMode` decide nothing). **Widening** what the agent
     answers ALONE to third parties (turning answering on, unknown contacts, groups, a more open

@@ -66,10 +66,23 @@ memory and do not copy it here.
      orgs where the person is an ACTIVE member, already filtered by your MCP login). If the request
      is for an organization ("in org X", its groups, its members) and the run is personal (or "for
      me" with the run in an org), call `architect_set_destination { run_id, escopo,
-     organization_id?, motivo }` with an entry FROM THAT LIST, BEFORE any question or plan — never
-     ask about resources of a destination the run is not in. Ambiguous (no destination said, or the
-     name does not match exactly one entry) → `architect_ask` "personal account or organization?"
-     with the listed options, then set it; never guess by name. Two destinations → one per run.
+     organization_id?, motivo, origem: "pedido", trecho }` with an entry FROM THAT LIST, BEFORE any
+     question or plan — never ask about resources of a destination the run is not in.
+   - **Two or more destinations = the destination must be CONFIRMED, and the platform enforces
+     it** (AV-3224): until then `architect_propose_plan` and any `architect_ask` other than the
+     destination question ALONE are refused with `ARCHITECT_DESTINATION_NOT_CONFIRMED`. The request
+     says where → `architect_set_destination` with `origem: "pedido"` and `trecho` = the EXACT words
+     of the request that say it, with the PLACE next to the org name ("na organização X", "na X",
+     "para a X") or "my account"/"for me", also when the run is already there — a made-up excerpt,
+     one that does not name the destination, or the org mentioned only as a subject ("notícias sobre
+     a X", the bare name) is refused (`ARCHITECT_DESTINATION_NOT_IN_REQUEST`). If
+     `destinosPossiveis.indisponivel` is true the list could not be read: everything is refused with
+     `ARCHITECT_DESTINATION_UNAVAILABLE` until it can — retry shortly, never proceed in a destination. It does not say (or is ambiguous) → the FIRST action
+     is `architect_ask` with ONLY `architect_context.destinosPossiveis.perguntaDeDestino` (personal
+     account + every org by name), then `architect_set_destination` with `origem: "resposta"` and
+     the `pergunta_id` (`ARCHITECT_DESTINATION_ANSWER_MISMATCH` if the answer chose another place).
+     Never guess by name or by screen. One destination only → no question. Two destinations → one
+     per run.
    - **Your MCP login decides what is reachable.** Logged in WITHOUT choosing an organization: any
      listed destination. Logged in choosing organization A (or using an org API key): A is the ONLY
      destination — personal or another org is refused with `ARCHITECT_DESTINATION_LOCKED_BY_LOGIN`;
@@ -112,7 +125,19 @@ memory and do not copy it here.
 - **A squad from an approved plan is born ACTIVE.** Omit `is_active` in `create_squad` (inside the
   run the platform activates it — the plan approval IS the review); never add a person's step to
   "activate the squad". A draft only when the person ASKED for one: `is_active: false`, and the step's
-  title or detail says "em rascunho (desativada)" — the plan validation refuses a silent draft.
+  title or detail says "em rascunho (desativada)" — the plan validation refuses a silent draft. Omit
+  `allow_agent_trigger` too (inside the run the squad is born triggerable by agents); `false` only when the
+  person asked, and the step says "sem disparo por agente".
+- **A squad plan shows its AGENTS.** In discovery, READ every agent the squad will use (`get_agent`,
+  or `list_agents` / `architect_map_account`) and check that its prompt and its DATA SOURCES fit the
+  step it will run — `architect_propose_plan` refuses a squad that reuses agents nobody read. In the
+  `create_squad` step, declare `agentes`: one item per agent in `args.steps` — `nome`, `origem`
+  (`"criado"` by an earlier `create_agent` step of this plan, referenced with `{"$passo": n}`, or
+  `"reutilizado"`, already existing) and `fontes` (the name of each source it reads; `[]` if none).
+  The counts must match the steps; the platform writes the list into the step detail the person
+  approves. If the request asked for specialized agents and they do not exist, propose the
+  `create_agent` (and source) steps before the squad; a squad that only reuses agents needs
+  `motivoSemAgenteNovo` (why no new agent).
 - **Do not mark a person's step** (an OAuth consent, a connection only they can make). Tell them
   what to do and where; the step closes when they do it.
 - **Undoing** is on the run's page (`url`), as a new plan to approve.
