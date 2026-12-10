@@ -138,6 +138,19 @@ memory and do not copy it here.
   approves. If the request asked for specialized agents and they do not exist, propose the
   `create_agent` (and source) steps before the squad; a squad that only reuses agents needs
   `motivoSemAgenteNovo` (why no new agent).
+- **A squad step that needs no LLM is not an agent step.** Fixed reads (SQL, Jira, Notion, the
+  read tools of an MCP source) are a `recipe`; checking numbers/format of a previous output is a
+  `check`; a fixed-layout PDF is a `document` (HTML template attached to a skill), never an agent
+  calling `criar_documento`. When those step types are on, a `create_squad`/`update_squad` step
+  with `steps` declares `porQueAgente` (`{ "<stepKey>": "<why it is not recipe/check/document>" }`,
+  one entry per agent step) — the platform writes it into the detail the person approves.
+- **Run the squad once before concluding.** The plan ends with a `testar` step (`run_squad` of
+  that squad, `{"$passo": n, "campo": "id"}` when it is created in the plan), or the squad step says
+  why not in `semRodadaDeTeste` (it writes outside the platform, it needs future data). After it
+  runs, load the `execucoes_de_squad` package and read the run step by step (`fields: "full"`) until
+  it finishes: an agent step that only repeated fixed reads, only checked numbers or only drew the
+  PDF goes to a new plan version (`motivoDaMudanca` citing the run). `architect_conclude` is refused
+  while a run fired in this execution has not been read after it.
 - **Do not mark a person's step** (an OAuth consent, a connection only they can make). Tell them
   what to do and where; the step closes when they do it.
 - **Undoing** is on the run's page (`url`), as a new plan to approve.
