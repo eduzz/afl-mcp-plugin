@@ -85,8 +85,27 @@ memory and do not copy it here.
      `destinosPossiveis.indisponivel` is true the list could not be read: everything is refused with
      `ARCHITECT_DESTINATION_UNAVAILABLE` until it can — retry shortly, never proceed in a destination. It does not say (or is ambiguous) → the FIRST action
      is `architect_ask` with ONLY `architect_context.destinosPossiveis.perguntaDeDestino` (personal
-     account + every org by name), then `architect_set_destination` with `origem: "resposta"` and
+     account + every org by name). **Once the person answers, the PLATFORM confirms the destination
+     itself** (AV-3275) — it moves the run there if needed, before handing you the turn back:
+     re-read `architect_context`; `destinosPossiveis.confirmado` is set and the rule says "Destino
+     CONFIRMADO". Only if it is not, call `architect_set_destination` with `origem: "resposta"` and
      the `pergunta_id` (`ARCHITECT_DESTINATION_ANSWER_MISMATCH` if the answer chose another place).
+     The same goes for the person's OWN words: when they said "na minha conta"/"na X" to the Alter,
+     the platform reads them (not the Alter's paraphrase) and confirms without a question.
+   - **Confirmed = never ask where again.** With `confirmado` set, any destination question is
+     refused with `ARCHITECT_DESTINATION_ALREADY_CONFIRMED`; carry on in that destination. This
+     holds for every way it was confirmed (`confirmado.origem`): `pedido`/`resposta` (the person
+     said or chose it — do not call `architect_set_destination` either), and also `conversa`
+     (inherited from an earlier run of the same Alter conversation) and `contexto` (the run was
+     born from the Alter or the UI inside that organization). In the last two the PERSON has not
+     said the place in this run yet: if she then says ANOTHER place in so many words ("na minha
+     conta", "na organização Y"), call `architect_set_destination` with `origem: "pedido"` and
+     `trecho` = her exact words — that is the only way out of an inherited/context destination.
+     Never on your own guess, and never by asking.
+   - **Not applied = explain, then ask once more.** If the platform could not move the run where the
+     person chose (no longer an active member, change limit, login lock), `destinosPossiveis.naoAplicado`
+     carries the reason: tell the person in plain words and ask the destination question again (or
+     conclude). The same answer is never retried by the platform; a new answer is.
      Never guess by name or by screen. One destination only → no question. Two destinations → one
      per run.
    - **Your MCP login decides what is reachable.** Logged in WITHOUT choosing an organization: any

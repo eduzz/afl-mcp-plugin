@@ -2269,8 +2269,11 @@ refuses the plan and any other question until the destination is confirmed
 that say WHERE (the place marker with the org name — "na organização X", "na X", "para a X" — or
 "na minha conta"/"para mim"; the org mentioned as a SUBJECT, "notícias sobre a X", or its bare name,
 is refused with `ARCHITECT_DESTINATION_NOT_IN_REQUEST`) (also when the run is already there), or ask ONLY
-`destinosPossiveis.perguntaDeDestino` first and then `origem: "resposta"` + `pergunta_id`; never guess by
-name or screen. `destinosPossiveis.indisponivel: true` = the list could not be read: every destination
+`destinosPossiveis.perguntaDeDestino` first — once the person answers (or when they said "na minha
+conta"/"na X" in their own words), the PLATFORM confirms the destination itself (AV-3275):
+`destinosPossiveis.confirmado` appears and asking where again is refused
+(`ARCHITECT_DESTINATION_ALREADY_CONFIRMED`); only without `confirmado`, `origem: "resposta"` +
+`pergunta_id`; never guess by name or screen. `destinosPossiveis.indisponivel: true` = the list could not be read: every destination
 call, question and plan is refused (`ARCHITECT_DESTINATION_UNAVAILABLE`) until it can — re-read
 `architect_context` shortly, and if it persists tell the person; never proceed in any destination. **Destination × MCP login:** a login WITHOUT an
 organization can move the run to the personal account or to any org in that list; a login that
