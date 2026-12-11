@@ -45,7 +45,7 @@ judges and writes.
 |---|---|
 | `agentId` | Carrier agent. Sources, credential and organization come from it. Same org as the squad, and reachable by whoever triggers it. |
 | `blocks` | Optional `{ "<name>": "<text>" }`: reusable text (e.g. SQL CTEs) cited as `{{block.<name>}}` inside `query`/`jql`. See [Blocks](#blocks). |
-| `inputs[]` | `{ name, from, type, optional? }`. `from` is `trigger.<field>` or `steps.<stepKey>.vars.<name>` (the step must be an **ancestor**). |
+| `inputs[]` | `{ name, from, type, optional?, addDays? }`. `from` is `trigger.<field>` or `steps.<stepKey>.vars.<name>` (the step must be an **ancestor**). |
 | `calls[]` | Ordered `{ key, tool, params, when?, parallelGroup?, allowEmpty?, timeoutSeconds?, maxRows?, stop?, set? }`. |
 | `set[]` | After all calls: `{ name, from, type, when? }`. |
 | `stop[]` | After all calls: `{ when, failure, resumo? }`. Ends the step as a declared failure. |
@@ -86,6 +86,26 @@ anchored `^…$`, with `pattern`), and `union` for "integer OR e-mail":
 
 A value enters text only after passing its type. `set` entries carry a type too: a value read from
 a result goes back through the same gate before reaching the next query.
+
+### Derived dates (`addDays`)
+
+Never ask whoever triggers the squad for dates the recipe can compute. A `type: "date"` input with
+`addDays` shifts the date of its `from` by the SUM of its terms, in calendar days (UTC). A term is an
+integer, or `{ "input": "<earlier integer input>", "times": <factor> }` (the cited input must be
+declared BEFORE, as `integer` or an `enum` of integers; up to 4 terms, constants up to ±3660,
+factors up to ±12). A window of N days ending at `data_referencia`, and the N days before it:
+
+```json
+{ "name": "janela_dias", "from": "trigger.janela_dias", "type": "enum", "values": ["7", "30"] },
+{ "name": "data_inicio", "from": "trigger.data_referencia", "type": "date", "addDays": [{ "input": "janela_dias", "times": -1 }, 1] },
+{ "name": "data_inicio_anterior", "from": "trigger.data_referencia", "type": "date", "addDays": [{ "input": "janela_dias", "times": -2 }, 1] },
+{ "name": "data_fim_anterior", "from": "trigger.data_referencia", "type": "date", "addDays": [{ "input": "janela_dias", "times": -1 }] }
+```
+
+**Every `trigger.<field>` a recipe reads without `optional: true` must be `required: true` in the
+squad's `trigger_schema`.** Otherwise the trigger is accepted without it and the run stops at the
+recipe step. `create_squad`/`update_squad`/`update_squad_step` warn (`Contrato do disparo: …`) and
+the architect's final verification fails such a squad.
 
 ### Slots
 

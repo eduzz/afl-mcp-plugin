@@ -160,6 +160,9 @@ memory and do not copy it here.
   `{{vars.x}}` and `{{calls.<key>.rowCount|truncated|skipped|rows[0].<col>}}`, and `output` needs
   `template` and/or `tables`. A refused squad definition says so with the full shape and is marked
   `effect: "none"` in `_meta.toolCalls` — nothing was written; fix the args and call again.
+- **Derive dates inside the recipe** (`addDays` on a `date` input) instead of adding date fields the
+  caller must compute, and keep every trigger field a recipe requires `required: true` in the
+  `trigger_schema` — the verification fails a squad where a recipe needs a field the trigger may omit.
 - **Do not mark a person's step** (an OAuth consent, a connection only they can make). Tell them
   what to do and where; the step closes when they do it.
 - **Undoing** is on the run's page (`url`), as a new plan to approve.
