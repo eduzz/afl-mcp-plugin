@@ -68,6 +68,9 @@ memory and do not copy it here.
      me" with the run in an org), call `architect_set_destination { run_id, escopo,
      organization_id?, motivo, origem: "pedido", trecho }` with an entry FROM THAT LIST, BEFORE any
      question or plan — never ask about resources of a destination the run is not in.
+   - **A destination already confirmed earlier in the same Alter conversation is inherited**: the
+     platform records it before the run starts, and the destinations block of the guidance says
+     "JÁ CONFIRMADO" — then do not ask where and do not call `architect_set_destination`.
    - **Two or more destinations = the destination must be CONFIRMED, and the platform enforces
      it** (AV-3224): until then `architect_propose_plan` and any `architect_ask` other than the
      destination question ALONE are refused with `ARCHITECT_DESTINATION_NOT_CONFIRMED`. The request
