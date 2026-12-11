@@ -157,6 +157,13 @@ memory and do not copy it here.
   it finishes: an agent step that only repeated fixed reads, only checked numbers or only drew the
   PDF goes to a new plan version (`motivoDaMudanca` citing the run). `architect_conclude` is refused
   while a run fired in this execution has not been read after it.
+- **Run the automation once before concluding, too.** A plan step `create_automation` (or
+  `update_automation` that changes `actions`) is followed by a `testar` step with `run_automation`
+  of it (`{"$passo": n, "campo": "id"}`) — an automation that is switched off does not run, so
+  switch it on first (`update_automation` `is_active: true`) and back off after if it must stay off
+  — or the step says why not in `semRodadaDeTeste` (it e-mails/messages real people, it needs future
+  data). Read the result with `get_automation_result` until it finishes; `architect_propose_plan`
+  and `architect_conclude` refuse without it.
 - **`readOnly` is for steps that ANALYZE.** A read-only step gets no tool that creates a file, sends
   or writes. The final verification fails a squad whose agent has a skill it can never use (e.g. an
   agent whose only skill is `criar_documento` in a `readOnly` step); `create_squad`/`update_squad`/
