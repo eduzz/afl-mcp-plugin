@@ -543,7 +543,12 @@ no model in the middle); for a JUDGEMENT
     Google → GA4 `properties` (`propertyId` → `config.propertyIds`); Jira → `projects`
     (`key` → `config.jiraProjectKeys`) and `boards`; Notion → `databases` (`id` →
     `config.notionDatabaseId`); GitHub → `repositories` (`fullName` → `config.githubRepos`);
-    Meta Ads → `adAccounts` (`id` "act_…" → `config.adAccountIds`); Basecamp → `accounts`
+    Meta → `adAccounts` (`id` "act_…" → `config.adAccountIds`), `pages` (`id` →
+    `facebook_page_data` `config.pageId`), `instagramAccounts` (`igUserId` + `pageId` of the same
+    row → `instagram_data` `config { origem: 'meta', igUserId, pageId }`) and
+    `grantedCapabilities` (what the Meta login allows, e.g. `pages_content`,
+    `instagram_insights`); Instagram Login → `instagramAccounts` (`igUserId` →
+    `config { origem: 'instagram', igUserId }`); Basecamp → `accounts`
     and the `projects` of one account (`account_id` picks it; → `config.basecampAccountId` /
     `basecampProjectIds`). Read-only, through the same call the UI's source form makes.
     Account = the integration's: yours if personal; an org one needs ACTIVE membership and
