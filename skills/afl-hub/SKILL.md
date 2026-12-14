@@ -3957,7 +3957,7 @@ prose around it is confident.
 ## Reading an app — contract *and* page — `get_app_web`
 
 **`mcp__afl__get_app_web`** `{ app_id, incluir_pagina? }` (`agents:read`) returns one
-app of yours **with the full, effective manifest** — the same object the runtime reads
+app of yours (or of an organization you administer — see below) **with the full, effective manifest** — the same object the runtime reads
 to decide whether a page action may execute. `listar_apps` deliberately does not carry
 it (it is a listing); this is where it lives.
 
@@ -4152,6 +4152,16 @@ Notes that save a wrong conclusion:
   declared actions, `afl.data` needs a data policy, external script/CSS/iframe refused (the
   app runs only embedded code), images only platform `https`/`asset://`/`data:image`, 2 MB.
   On a live app it takes effect at once and is recorded in the version trail (`wasExposed`).
+- **An app of your organization that another member created (since 2026-12-14).** If you are
+  owner/admin with ACTIVE membership in the app's organization, `get_app_web` reads it (with
+  `incluir_pagina`/`incluir_versoes`) and answers `callerAccess: "org_admin"` (`"owner"` for your
+  own). As org admin, `editar_app_web` edits the PAGE (`instrucao`, `html`), `tema`, `titulo`,
+  `descricao` and `despublicar` — same gates as the owner, and the version trail records YOU as
+  the author. The CONTRACT (`capacidades`, `dados`, `navegacao`) stays with the creator: it is
+  refused with `APP_CONTRACT_OWNER_ONLY` and nothing is changed — ask the creator. Publishing,
+  audience, payer, sharing, `delete_app_web` and `listar_apps { view: "mine" }` stay
+  owner-only (the app does not show in your `mine`; reach it by id). A common member, an admin
+  of another org, an inactive membership or a personal app of someone else get the same 404.
 
 ## Linking one app to another — `navegacao`
 
