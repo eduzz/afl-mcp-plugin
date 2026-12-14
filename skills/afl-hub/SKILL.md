@@ -4159,9 +4159,13 @@ Notes that save a wrong conclusion:
   `descricao` and `despublicar` — same gates as the owner, and the version trail records YOU as
   the author. The CONTRACT (`capacidades`, `dados`, `navegacao`) stays with the creator: it is
   refused with `APP_CONTRACT_OWNER_ONLY` and nothing is changed — ask the creator. Publishing,
-  audience, payer, sharing, `delete_app_web` and `listar_apps { view: "mine" }` stay
-  owner-only (the app does not show in your `mine`; reach it by id). A common member, an admin
-  of another org, an inactive membership or a personal app of someone else get the same 404.
+  audience, payer and sharing of such an app are done by the org admin on the AFL SCREEN
+  (Artifacts → Apps → "All in workspace"); the hub has no publish tool. `delete_app_web`
+  stays owner-only (404 for an app you did not create); an active org admin deletes an org app
+  through the AFL app's HTTP route, not the hub. `listar_apps { view: "mine" }`
+  stays owner-only (the app does not show in your `mine`; reach it by id, or list it with
+  `view: "workspace"`). A common member, an admin of another org, an inactive membership or a
+  personal app of someone else get the same 404.
 
 ## Linking one app to another — `navegacao`
 
