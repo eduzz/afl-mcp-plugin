@@ -1681,6 +1681,24 @@ lacks it — surface verbatim):
   field), `{{squad.name}}`, `{{date}}`. Any other marker is refused before the write. In
   `update_squad`, omit = keep, `null`/`""` = remove (back to the automatic name). The
   response echoes the template **as stored**.
+  **Monthly spending cap — `monthly_cost_limit_brl` (AV-3281).** `update_squad` takes the
+  squad's own monthly AI budget in **reais** (`0`–`99999999.99`, ≤ 2 decimals; `0` = a cap of
+  zero, `null` = remove, omit = keep), with the same rule and echo as the automation cap. It
+  sums **every** run and step of the squad — agent steps, automation steps and the squads it
+  triggers (a child squad counts on its own cap **and** the parent's), plus whatever a step's
+  turn sets off (agent mentions, background tasks). The smallest cap wins
+  (squad, payer, cost center). Reached — or with no
+  room left for the next call — a **scheduled** trigger does not run and the run is
+  recorded as **`skipped`** (`error: "squad_spend_limit"`, not a failure, squad stays active;
+  a cap smaller than one call never runs anything);
+  a run already going stops with `SQUAD_SPEND_LIMIT` on the step. It comes back at month
+  rollover or when the cap is raised. Only who can **edit** the squad writes it, and only
+  they see it: `get_squad` returns `spendLimit` (`monthlyCostLimitBrl`, `monthCostBrl`,
+  `monthCostUsd`) to editors, omits it for everyone else, and says `spendLimitUnavailable`
+  when it could not be read (never treat that as "no cap"). The cap is written **after** the
+  rest of the patch: if only it fails, the error says what **was saved** — resend just
+  `monthly_cost_limit_brl`. The org budget view
+  (`get_organization_topology` → `costCenters.squadLimits.entries[]`) lists squads with a cap.
   A squad is born as a **draft** (`is_active=false`) for review in the builder unless
   you pass `is_active: true`.
   **Agent triggering is an EXECUTION permission, not an edit (AV-2229).** `allow_agent_trigger`
@@ -1750,6 +1768,31 @@ lacks it — surface verbatim):
     instance) is **refused and nothing is written** — you never end up with half an edit.
   - An unknown `step_key` comes back as an error that **lists the available stepKeys**,
     so a typo costs one call instead of a `get_squad` round trip to go find the name.
+  - **`config` is a CLOSED contract per step type** (AV-3284). A key the step's type does
+    not have — `appendInstructions`, `replaceInstructions`, `model`, an `automationId` on an
+    `agent` step — is **refused before anything is written**, with the closest valid key.
+    Never invent a key to express an edit.
+  - **To add to or change PART of a text, use `edicoes`** — the server applies it to the
+    CURRENT text: `edicoes: [{ campo: "instructions", acrescentar_ao_fim: "…" }]`,
+    `acrescentar_ao_inicio`, or `substituir: { trecho, por }` (the `trecho` must appear in
+    the current text exactly once; otherwise the refusal quotes the current text). Do not
+    rewrite a long instruction from memory, and do not send the same field in `config` and
+    `edicoes`.
+  - **A patch that changes nothing is refused** (`[mudanca_vazia]`) — re-read before retrying.
+  - **The response is VERIFIED.** After writing, the hub re-reads the step and returns
+    `mudancas` (before/after of each field it confirmed in the stored step) and a
+    `mudancaId`. If the re-read does not match, the call is an **error** — report it as a
+    failure, never as "updated".
+  - **Changed since you read it → `[mudou_desde_o_plano]`, nothing written.** The patch
+    carries the step as you read it; if someone edited it in between, re-read and retry.
+  - **Undo with `mcp__afl__undo_squad_step_change`** (`squads:write`) `{ mudanca_id? }`:
+    the step goes back to the BEFORE of your last hub change (or that `mudancaId`), through
+    the same verified cycle. Refused (`[mudou_desde_entao]`) if those fields changed after
+    your change, or `[mudanca_com_segredo]` if it touched a credential (a webhook's
+    headers/URL are never stored); `[nada_a_desfazer]` if there is nothing of yours to undo.
+    Undoing again reaches the change BEFORE that one; to redo, pass the undo's own `mudancaId`.
+  - **Changing `type` removes the config the new type does not have** — each removed key comes
+    back in `mudancas`, and the undo restores all of them.
   - **`stepKey` inside the patch body is refused.** It is the step's *address*, not a
     field you may set; accepting it would make "rename the key" and "patch the step at
     this key" the same call, and one of the two would silently win.
@@ -2073,7 +2116,12 @@ lacks it — surface verbatim):
   echo (absent = "not read", never `null` = "no cap" — call `get_automation`). And
   `get_automation` returns it with the month's spend
   (`monthCostBrl`, `null` when there was no exchange rate — then read `monthCostUsd`);
-  `monthlyCostLimitBrl: null` there means **no cap**. Same in personal and organization
+  `monthlyCostLimitBrl: null` there means **no cap**. It also returns **`recentRunsCost`**, the
+  average and maximum of the last 10 measured runs (`mediaBrl`/`maximoBrl`, or
+  `mediaUsd`/`maximoUsd` when there was no exchange rate): use it to size the cap and the
+  frequency. Runs that failed or were skipped without spending are left out;
+  `quantidade: 0` means **no measured run**, never "costs zero", and an absent field means
+  the read failed or you may not see this automation's spend. Same in personal and organization
   context. **`data_source_ids` works
   in BOTH contexts**: in an organization every id is checked **one by one** and a source
   from outside the org is refused **naming the offending id**; the main source is folded
@@ -2260,7 +2308,9 @@ acaoTipo, toolName, alvo, args | semArgs, destrutivo, verificacao? }`; earlier r
 `{"$passo": n, "campo": "id"}`; stops at `aguardando_aprovacao`) ·
 `architect_call_tool { tool_name, args }` (the ONLY way to write inside the run — matches the
 pending step and enters the undo; calling `create_agent` etc. directly bypasses both) ·
-`architect_mark_step { passo, estado: executado|pulado|falhou, resultado_ref?, erro? }` ·
+`architect_mark_step { passo, estado: executado|pulado|falhou, resultado_ref?, erro? }` (`pulado` = not
+needed, resolved; `falhou` = not delivered, a pending item; both REQUIRE the reason in `erro`; a step
+another one depends on is never `pulado`) ·
 `architect_set_destination { escopo, organization_id?, motivo, origem, trecho? | pergunta_id? }` (discovery only, before any plan: puts
 the run in the DESTINATION THE REQUEST NAMES — pick it from `architect_context.destinosPossiveis`
 (personal + orgs where the person is an ACTIVE member). With TWO OR MORE destinations the platform

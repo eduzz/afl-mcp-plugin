@@ -126,7 +126,13 @@ memory and do not copy it here.
 8. **Your steps.** Read the step tool's schema first (`architect_describe_tools`). Every write goes
    through `architect_call_tool { run_id, tool_name, args }` — it matches the pending step and enters the
    undo record. Then `architect_mark_step { run_id, passo, estado: "executado"|"pulado"|"falhou",
-   resultado_ref?, erro? }` with what the tool actually returned.
+   resultado_ref?, erro? }` with what the tool actually returned. The two "not done" states are NOT
+   interchangeable: `"pulado"` = the step was **not needed** (the person did not authorize the
+   destructive step, the plan foresaw the condition) and counts as resolved; `"falhou"` = the step
+   was **not delivered** (error, or you could not do it: missing tool, permission, id, dependency)
+   and becomes a pending item for the person ("Concluída com pendências"). When in doubt, it is
+   `"falhou"`. Both require the reason in `erro`, and a step that another live step depends on
+   (`$passo`) can never be `"pulado"`.
 9. **Verify and conclude.** `architect_verify_plan { run_id }` (read), fix what it flags (again via
    `architect_call_tool`), then `architect_conclude { run_id, resumo }`. Report to the person the
    final state of each step, not your own summary alone.
