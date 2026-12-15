@@ -715,6 +715,10 @@ _meta: { toolCalls: [{ tool: "google_gmail_send", status: "ok", durationMs: 934 
   before writing anything (today: a squad definition refused by `create_squad`/
   `update_squad`, e.g. an invalid recipe — the error names the step and shows the shape).
   Fix the args and call again.
+- A malformed id is refused before anything runs (`squad_id inválido: esperado um UUID…`,
+  `effect: "none"`): fix the id from the matching `list_*` tool, do not retry the same value.
+- `[correlationId: …]` at the end of an error means the technical detail stayed in the
+  platform log. Pass that id on to the user: support finds the failure by it.
 - **`llm` is absent** — the key does not exist. Not `null`, not zeroed: there was no
   model. A zeroed `llm` would assert a zero-cost model call, which is false.
 - Use it to audit writes uniformly: before this, the only proof an effect happened
