@@ -1483,7 +1483,9 @@ lacks it — surface verbatim):
   **legacy** approver (already saved without reach and untouched, even if the step was renamed)
   does not block: it comes back in `definitionWarnings` (`code: "approver_out_of_reach"`) and is
   skipped at run time (with no valid approver the gate escalates to the org admins);
-  `approverGroupRole` is resolved at run time and not checked here; `get_squad` returns
+  `approverGroupRole` is resolved at run time and not checked here (`"member"` = whoever
+  **started the run** decides, or the group members when it was scheduled; `"admin"` = the
+  group admins); `get_squad` returns
   `approverContacts` (`[{ userId, name, email }]`) — labels for declared approvers that have no
   member row (today, the org owner), only for ids already in `approverUserIds`; label everyone
   else from the member list, and an id in neither = user not found (`[]` in a personal squad) ·
